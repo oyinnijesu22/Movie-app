@@ -1,0 +1,566 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Flickd — Movie Discovery</title>
+  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Outfit:wght@300;400;500;600&display=swap" rel="stylesheet"/>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0a0a0f;
+      --surface: rgba(255,255,255,0.04);
+      --border: rgba(255,255,255,0.07);
+      --accent: #e8b84b;
+      --accent2: #e85b4b;
+      --text: #ececec;
+      --muted: #777;
+      --radius: 16px;
+      --card-w: 180px;
+    }
+
+    body {
+      font-family: 'Outfit', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* grain overlay */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+      pointer-events: none;
+      z-index: 100;
+      opacity: 0.4;
+    }
+
+    /* Hero */
+    .hero {
+      position: relative;
+      padding: 60px 40px 40px;
+      border-bottom: 1px solid var(--border);
+      background: linear-gradient(180deg, rgba(232,184,75,0.05) 0%, transparent 100%);
+    }
+    .logo {
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: 3.5rem;
+      letter-spacing: 3px;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      line-height: 1;
+      margin-bottom: 6px;
+    }
+    .tagline { font-size: 0.85rem; color: var(--muted); letter-spacing: 1px; text-transform: uppercase; margin-bottom: 28px; }
+
+    /* Search */
+    .search-row { display: flex; gap: 10px; max-width: 560px; }
+    .search-row input {
+      flex: 1;
+      background: rgba(255,255,255,0.05);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 13px 18px;
+      font-family: 'Outfit', sans-serif;
+      font-size: 0.95rem;
+      color: var(--text);
+      outline: none;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+    .search-row input::placeholder { color: var(--muted); }
+    .search-row input:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(232,184,75,0.1);
+    }
+    .search-row button {
+      background: var(--accent);
+      border: none;
+      border-radius: 12px;
+      padding: 13px 22px;
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: 1.1rem;
+      letter-spacing: 1px;
+      color: #0a0a0f;
+      cursor: pointer;
+      transition: transform 0.15s, opacity 0.15s;
+    }
+    .search-row button:hover { transform: translateY(-1px); opacity: 0.9; }
+
+    /* Tabs */
+    .tabs {
+      display: flex;
+      gap: 4px;
+      padding: 20px 40px 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .tab {
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: 1rem;
+      letter-spacing: 1.5px;
+      padding: 10px 20px;
+      border-radius: 10px 10px 0 0;
+      cursor: pointer;
+      color: var(--muted);
+      border: 1px solid transparent;
+      border-bottom: none;
+      transition: color 0.2s, background 0.2s;
+      position: relative;
+      bottom: -1px;
+    }
+    .tab.active {
+      color: var(--accent);
+      background: rgba(232,184,75,0.06);
+      border-color: var(--border);
+      border-bottom-color: var(--bg);
+    }
+    .tab:hover:not(.active) { color: var(--text); }
+
+    /* Main */
+    main { padding: 36px 40px; }
+
+    .section-title {
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: 1.4rem;
+      letter-spacing: 2px;
+      color: var(--muted);
+      margin-bottom: 24px;
+    }
+    .section-title span { color: var(--accent); }
+
+    /* Movie Grid */
+    .movie-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(var(--card-w), 1fr));
+      gap: 20px;
+    }
+
+    .movie-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+      cursor: pointer;
+      transition: transform 0.2s, border-color 0.2s, box-shadow 0.2s;
+      animation: fadeUp 0.4s ease both;
+    }
+    .movie-card:hover {
+      transform: translateY(-4px);
+      border-color: rgba(232,184,75,0.3);
+      box-shadow: 0 12px 40px rgba(0,0,0,0.4);
+    }
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(16px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    .poster-wrap { position: relative; aspect-ratio: 2/3; background: #111; overflow: hidden; }
+    .poster-wrap img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform 0.3s; }
+    .movie-card:hover .poster-wrap img { transform: scale(1.04); }
+    .no-poster {
+      width: 100%; height: 100%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 3rem; color: var(--muted);
+      background: #111;
+    }
+
+    .rating-badge {
+      position: absolute; top: 8px; right: 8px;
+      background: rgba(0,0,0,0.75);
+      border: 1px solid var(--accent);
+      border-radius: 8px;
+      padding: 3px 8px;
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: 0.9rem;
+      color: var(--accent);
+      backdrop-filter: blur(6px);
+    }
+
+    .watchlist-btn {
+      position: absolute; top: 8px; left: 8px;
+      background: rgba(0,0,0,0.7);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      width: 32px; height: 32px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1rem;
+      cursor: pointer;
+      transition: background 0.2s, border-color 0.2s;
+      backdrop-filter: blur(6px);
+    }
+    .watchlist-btn:hover { background: rgba(232,184,75,0.2); border-color: var(--accent); }
+    .watchlist-btn.saved { background: rgba(232,184,75,0.25); border-color: var(--accent); }
+
+    .card-info { padding: 12px; }
+    .card-title {
+      font-size: 0.88rem;
+      font-weight: 600;
+      line-height: 1.3;
+      margin-bottom: 4px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .card-year { font-size: 0.75rem; color: var(--muted); }
+
+    /* Empty / loader states */
+    .state-msg {
+      text-align: center;
+      padding: 60px 20px;
+      color: var(--muted);
+    }
+    .state-msg .big { font-size: 3rem; margin-bottom: 12px; }
+    .state-msg p { font-size: 0.9rem; }
+
+    .spinner-wrap { display: flex; justify-content: center; padding: 60px; }
+    .spinner {
+      width: 40px; height: 40px;
+      border: 3px solid var(--border);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* Error */
+    .error-bar {
+      background: rgba(232,91,75,0.1);
+      border: 1px solid rgba(232,91,75,0.25);
+      border-radius: 10px;
+      padding: 12px 16px;
+      color: #fca5a5;
+      font-size: 0.88rem;
+      margin-bottom: 20px;
+      display: none;
+    }
+
+    /* Modal */
+    .modal-overlay {
+      position: fixed; inset: 0;
+      background: rgba(0,0,0,0.85);
+      backdrop-filter: blur(8px);
+      z-index: 200;
+      display: flex; align-items: center; justify-content: center;
+      padding: 20px;
+      opacity: 0; pointer-events: none;
+      transition: opacity 0.25s;
+    }
+    .modal-overlay.open { opacity: 1; pointer-events: all; }
+    .modal {
+      background: #13131a;
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      max-width: 680px; width: 100%;
+      max-height: 90vh;
+      overflow-y: auto;
+      transform: translateY(20px);
+      transition: transform 0.25s;
+    }
+    .modal-overlay.open .modal { transform: translateY(0); }
+
+    .modal-backdrop {
+      width: 100%; height: 200px;
+      object-fit: cover;
+      display: block;
+      border-radius: 20px 20px 0 0;
+    }
+    .modal-body { padding: 24px; }
+    .modal-title {
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: 2rem;
+      letter-spacing: 1px;
+      margin-bottom: 6px;
+    }
+    .modal-meta { font-size: 0.82rem; color: var(--muted); margin-bottom: 16px; display: flex; gap: 16px; flex-wrap: wrap; }
+    .modal-meta span { display: flex; align-items: center; gap: 4px; }
+    .modal-overview { font-size: 0.92rem; line-height: 1.7; color: #bbb; margin-bottom: 20px; }
+    .modal-actions { display: flex; gap: 10px; }
+    .btn {
+      padding: 10px 20px;
+      border-radius: 10px;
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: 1rem;
+      letter-spacing: 1px;
+      cursor: pointer;
+      border: none;
+      transition: transform 0.15s, opacity 0.15s;
+    }
+    .btn:hover { transform: translateY(-1px); opacity: 0.9; }
+    .btn-primary { background: var(--accent); color: #0a0a0f; }
+    .btn-ghost { background: var(--surface); border: 1px solid var(--border); color: var(--text); }
+    .close-btn {
+      position: absolute; top: 16px; right: 16px;
+      background: rgba(0,0,0,0.6);
+      border: 1px solid var(--border);
+      border-radius: 50%;
+      width: 36px; height: 36px;
+      display: flex; align-items: center; justify-content: center;
+      cursor: pointer; color: var(--text); font-size: 1.1rem;
+      backdrop-filter: blur(6px);
+    }
+    .modal-wrap { position: relative; }
+
+    @media (max-width: 600px) {
+      .hero, main, .tabs { padding-left: 20px; padding-right: 20px; }
+      :root { --card-w: 140px; }
+      .logo { font-size: 2.5rem; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- Hero -->
+<div class="hero">
+  <div class="logo">Flickd</div>
+  <div class="tagline">Discover · Search · Watchlist</div>
+  <div class="search-row">
+    <input type="text" id="searchInput" placeholder="Search any movie title…"/>
+    <button onclick="searchMovies()">Search</button>
+  </div>
+</div>
+
+<!-- Tabs -->
+<div class="tabs">
+  <div class="tab active" onclick="switchTab('trending')">🔥 Trending</div>
+  <div class="tab" onclick="switchTab('search')">🔍 Search Results</div>
+  <div class="tab" onclick="switchTab('watchlist')">🎬 My Watchlist</div>
+</div>
+
+<!-- Main -->
+<main>
+  <div class="error-bar" id="errorBar"></div>
+
+  <!-- Trending -->
+  <div id="trendingSection">
+    <div class="section-title">Trending <span>This Week</span></div>
+    <div class="spinner-wrap" id="trendingLoader"><div class="spinner"></div></div>
+    <div class="movie-grid" id="trendingGrid"></div>
+  </div>
+
+  <!-- Search Results -->
+  <div id="searchSection" style="display:none">
+    <div class="section-title" id="searchTitle">Results</div>
+    <div class="spinner-wrap" id="searchLoader" style="display:none"><div class="spinner"></div></div>
+    <div class="movie-grid" id="searchGrid"></div>
+  </div>
+
+  <!-- Watchlist -->
+  <div id="watchlistSection" style="display:none">
+    <div class="section-title">My <span>Watchlist</span></div>
+    <div class="movie-grid" id="watchlistGrid"></div>
+    <div class="state-msg" id="watchlistEmpty" style="display:none">
+      <div class="big">🎬</div>
+      <p>Your watchlist is empty.<br>Browse trending or search for a movie and hit ＋</p>
+    </div>
+  </div>
+</main>
+
+<!-- Modal -->
+<div class="modal-overlay" id="modalOverlay" onclick="closeModal(event)">
+  <div class="modal-wrap">
+    <div class="modal" id="modal">
+      <img class="modal-backdrop" id="modalBackdrop" src="" alt=""/>
+      <div class="modal-body">
+        <div class="modal-title" id="modalTitle"></div>
+        <div class="modal-meta" id="modalMeta"></div>
+        <div class="modal-overview" id="modalOverview"></div>
+        <div class="modal-actions">
+          <button class="btn btn-primary" id="modalWatchlistBtn" onclick="toggleWatchlistFromModal()">+ Add to Watchlist</button>
+          <button class="btn btn-ghost" onclick="closeModal()">Close</button>
+        </div>
+      </div>
+    </div>
+    <div class="close-btn" onclick="closeModal()">✕</div>
+  </div>
+</div>
+
+<script>
+  // ⬇ Replace with your TMDB API key
+  const API_KEY = '18b8261acfb5aa3b213428731203cc2b';
+  const BASE    = 'https://api.themoviedb.org/3';
+  const IMG     = 'https://image.tmdb.org/t/p/w500';
+  const IMG_BIG = 'https://image.tmdb.org/t/p/w1280';
+
+  let watchlist = JSON.parse(localStorage.getItem('flickd_watchlist') || '[]');
+  let currentMovie = null;
+  let activeTab = 'trending';
+
+  // ── Tabs ──────────────────────────────────────────
+  function switchTab(tab) {
+    activeTab = tab;
+    document.querySelectorAll('.tab').forEach((t, i) => {
+      t.classList.toggle('active', ['trending','search','watchlist'][i] === tab);
+    });
+    document.getElementById('trendingSection').style.display  = tab === 'trending'  ? 'block' : 'none';
+    document.getElementById('searchSection').style.display    = tab === 'search'    ? 'block' : 'none';
+    document.getElementById('watchlistSection').style.display = tab === 'watchlist' ? 'block' : 'none';
+    if (tab === 'watchlist') renderWatchlist();
+  }
+
+  // ── Trending ──────────────────────────────────────
+  async function loadTrending() {
+    try {
+      const res  = await fetch(`${BASE}/trending/movie/week?api_key=${API_KEY}`);
+      const data = await res.json();
+      document.getElementById('trendingLoader').style.display = 'none';
+      renderGrid(data.results, 'trendingGrid');
+    } catch(e) {
+      document.getElementById('trendingLoader').style.display = 'none';
+      showError('Could not load trending movies. Check your API key.');
+    }
+  }
+
+  // ── Search ────────────────────────────────────────
+  const input = document.getElementById('searchInput');
+  input.addEventListener('keydown', e => { if (e.key === 'Enter') searchMovies(); });
+
+  async function searchMovies() {
+    const query = input.value.trim();
+    if (!query) return;
+    switchTab('search');
+    hideError();
+    document.getElementById('searchLoader').style.display = 'flex';
+    document.getElementById('searchGrid').innerHTML = '';
+
+    try {
+      const res  = await fetch(`${BASE}/search/movie?api_key=${API_KEY}&query=${encodeURIComponent(query)}`);
+      const data = await res.json();
+      document.getElementById('searchLoader').style.display = 'none';
+      document.getElementById('searchTitle').innerHTML = `Results for <span>"${query}"</span>`;
+
+      if (!data.results.length) {
+        document.getElementById('searchGrid').innerHTML = `
+          <div class="state-msg" style="grid-column:1/-1">
+            <div class="big">🔍</div><p>No results found for "${query}"</p>
+          </div>`;
+        return;
+      }
+      renderGrid(data.results, 'searchGrid');
+    } catch(e) {
+      document.getElementById('searchLoader').style.display = 'none';
+      showError('Search failed. Check your API key.');
+    }
+  }
+
+  // ── Render grid ───────────────────────────────────
+  function renderGrid(movies, containerId) {
+    const grid = document.getElementById(containerId);
+    grid.innerHTML = '';
+    movies.forEach((m, i) => {
+      const saved = watchlist.some(w => w.id === m.id);
+      const card = document.createElement('div');
+      card.className = 'movie-card';
+      card.style.animationDelay = `${i * 0.04}s`;
+      card.innerHTML = `
+        <div class="poster-wrap">
+          ${m.poster_path
+            ? `<img src="${IMG}${m.poster_path}" alt="${m.title}" loading="lazy"/>`
+            : `<div class="no-poster">🎬</div>`}
+          <div class="rating-badge">⭐ ${m.vote_average ? m.vote_average.toFixed(1) : 'N/A'}</div>
+          <div class="watchlist-btn ${saved ? 'saved' : ''}" onclick="toggleWatchlist(event, ${JSON.stringify(m).replace(/"/g,'&quot;')})">
+            ${saved ? '✅' : '＋'}
+          </div>
+        </div>
+        <div class="card-info">
+          <div class="card-title">${m.title}</div>
+          <div class="card-year">${m.release_date ? m.release_date.slice(0,4) : '—'}</div>
+        </div>`;
+      card.addEventListener('click', (e) => {
+        if (e.target.closest('.watchlist-btn')) return;
+        openModal(m);
+      });
+      grid.appendChild(card);
+    });
+  }
+
+  // ── Watchlist ─────────────────────────────────────
+  function toggleWatchlist(e, movie) {
+    e.stopPropagation();
+    const idx = watchlist.findIndex(w => w.id === movie.id);
+    if (idx === -1) {
+      watchlist.push(movie);
+    } else {
+      watchlist.splice(idx, 1);
+    }
+    localStorage.setItem('flickd_watchlist', JSON.stringify(watchlist));
+    // re-render current grid
+    if (activeTab === 'trending')   loadTrending();
+    else if (activeTab === 'search') {
+      const query = input.value.trim();
+      if (query) searchMovies();
+    } else renderWatchlist();
+    updateModalWatchlistBtn();
+  }
+
+  function renderWatchlist() {
+    const grid  = document.getElementById('watchlistGrid');
+    const empty = document.getElementById('watchlistEmpty');
+    if (!watchlist.length) {
+      grid.innerHTML = '';
+      empty.style.display = 'block';
+      return;
+    }
+    empty.style.display = 'none';
+    renderGrid(watchlist, 'watchlistGrid');
+  }
+
+  // ── Modal ─────────────────────────────────────────
+  function openModal(movie) {
+    currentMovie = movie;
+    document.getElementById('modalBackdrop').src = movie.backdrop_path
+      ? `${IMG_BIG}${movie.backdrop_path}` : '';
+    document.getElementById('modalBackdrop').style.display = movie.backdrop_path ? 'block' : 'none';
+    document.getElementById('modalTitle').textContent = movie.title;
+    document.getElementById('modalMeta').innerHTML = `
+      <span>📅 ${movie.release_date ? movie.release_date.slice(0,4) : '—'}</span>
+      <span>⭐ ${movie.vote_average ? movie.vote_average.toFixed(1) : 'N/A'} / 10</span>
+      <span>🗳 ${movie.vote_count ? movie.vote_count.toLocaleString() : 0} votes</span>`;
+    document.getElementById('modalOverview').textContent = movie.overview || 'No overview available.';
+    updateModalWatchlistBtn();
+    document.getElementById('modalOverlay').classList.add('open');
+  }
+
+  function updateModalWatchlistBtn() {
+    if (!currentMovie) return;
+    const saved = watchlist.some(w => w.id === currentMovie.id);
+    const btn = document.getElementById('modalWatchlistBtn');
+    btn.textContent = saved ? '✅ In Watchlist' : '+ Add to Watchlist';
+    btn.style.background = saved ? 'rgba(232,184,75,0.2)' : 'var(--accent)';
+    btn.style.color = saved ? 'var(--accent)' : '#0a0a0f';
+    btn.style.border = saved ? '1px solid var(--accent)' : 'none';
+  }
+
+  function toggleWatchlistFromModal() {
+    if (!currentMovie) return;
+    const idx = watchlist.findIndex(w => w.id === currentMovie.id);
+    if (idx === -1) watchlist.push(currentMovie);
+    else watchlist.splice(idx, 1);
+    localStorage.setItem('flickd_watchlist', JSON.stringify(watchlist));
+    updateModalWatchlistBtn();
+  }
+
+  function closeModal(e) {
+    if (e && e.target !== document.getElementById('modalOverlay')) return;
+    document.getElementById('modalOverlay').classList.remove('open');
+    currentMovie = null;
+  }
+
+  // ── Error ─────────────────────────────────────────
+  function showError(msg) {
+    const bar = document.getElementById('errorBar');
+    bar.textContent = '⚠ ' + msg;
+    bar.style.display = 'block';
+  }
+  function hideError() {
+    document.getElementById('errorBar').style.display = 'none';
+  }
+
+  // ── Init ──────────────────────────────────────────
+  loadTrending();
+</script>
+</body>
+</html>
